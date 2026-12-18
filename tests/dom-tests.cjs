@@ -67,6 +67,7 @@ const {JSDOM, VirtualConsole} = require('jsdom');
       ok(comparisonRows.map(r=>r[2]).join(',')==='100,120,100,83.333333','Independent expected scenario returns');
       ok(initial===stateSnapshot(),'Comparison does not mutate trading state');
       click('explore-routes');ok(rows('explorer-table')===64,'Explorer includes every route');
+      ok([...el('explorer-table').querySelectorAll('button')].every(b=>b.getAttribute('aria-label').startsWith(b.textContent+' ')),'Each explorer button name starts with its visible label (WCAG 2.5.3)');
       ok(text('explorer-summary').includes('15 profitable, 34 neutral, 15 losing'),'Explorer outcome counts are correct');
       input('route-filter','Profitable','change');ok(rows('explorer-table')===15,'Profitable filter shows all 15 gains');
       el('explorer-table').querySelector('button').click();

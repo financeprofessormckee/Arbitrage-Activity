@@ -137,7 +137,7 @@
     filtered.forEach(function (loop) {
       var tr = V.node('tr'), heading = V.node('th', V.routeText(loop.route)); heading.scope = 'row'; tr.dataset.route = loop.route.join(','); tr.appendChild(heading);
       [loop.classification, V.number(loop.multiplier) + '×', V.number(100 * loop.multiplier)].forEach(function (value) { tr.appendChild(V.node('td', value)); });
-      var cell = V.node('td'), button = V.node('button', 'Use route'); button.type = 'button'; button.setAttribute('aria-label', 'Use ' + V.routeText(loop.route));
+      var cell = V.node('td'), button = V.node('button', 'Use route'); button.type = 'button'; button.setAttribute('aria-label', 'Use route ' + V.routeText(loop.route));
       button.addEventListener('click', function () {
         route = loop.route.slice(); invalidate('Route loaded from the explorer. Preview it before executing. Holdings and history are unchanged.'); buildRoute(); el('preview').focus();
       });
