@@ -101,6 +101,15 @@
       profit: returned - amount, before: s.balance, after: s.balance - amount + returned,
       historyLength: s.history.length };
   }
+  // Hypothetical only: each conversion keeps (1 - fee) of its output. Trades never use this.
+  function feeComparison(p, percent) {
+    var value = Number(percent);
+    if (String(percent).trim() === '' || !Number.isFinite(value) || value < 0 || value >= 100) return { ok: false, error: 'Enter a fee of at least 0% and below 100%.' };
+    var n = p.legs.length, net = p.multiplier * Math.pow(1 - value / 100, n);
+    return { ok: true, percent: value, conversions: n, multiplier: net, classification: classification(net),
+      returned: p.amount * net, profit: p.amount * net - p.amount,
+      breakEven: p.classification === 'Profitable' ? 100 * (1 - Math.pow(p.multiplier, -1 / n)) : null };
+  }
   function execute(s, route, amount) {
     var p = preview(s, route, amount);
     if (!p.ok) return { ok: false, errors: p.errors, state: s };
@@ -157,6 +166,6 @@
   return { goods: GOODS.slice(), scenarios: SCENARIOS.map(function (s) { return Object.assign({}, s); }),
     maxBalance: MAX, tolerance: EPS, scenario: scenario, quotes: quotes, start: start,
     routeError: routeError, amountError: amountError, validate: validate, classification: classification,
-    preview: preview, execute: execute, enumerate: enumerate, bestLoop: bestLoop, historyCSV: historyCSV,
+    preview: preview, feeComparison: feeComparison, execute: execute, enumerate: enumerate, bestLoop: bestLoop, historyCSV: historyCSV,
     prompts: PROMPTS.map(function (p) { return { id: p.id, title: p.title }; }), prompt: prompt, checkPrompt: checkPrompt };
 });

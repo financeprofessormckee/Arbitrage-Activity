@@ -17,7 +17,9 @@ This activity is a browser adaptation of Proposal 15 in David Friedman's
 
 ### The Economic Model
 
-* **Quotes:** static reciprocal exchange rates with no fees or price impact.
+* **Quotes:** static reciprocal exchange rates with no fees or price impact. After a preview, an optional
+  comparison shows what a hypothetical fee per conversion would do to the loop, and the fee at
+  which it breaks even. Executed trades never pay a fee.
 * **Scenarios:** inconsistent quotes (a profitable loop exists) versus corrected quotes (every loop is neutral).
 * **Self-checks:** four optional prompts on consistency, a 20% gain, the reverse loss, and corrected quotes.
 

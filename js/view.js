@@ -67,6 +67,20 @@
     el('preview-summary').textContent = p.classification + ' loop · multiplier ' + number(p.multiplier) + '×. Exchange ' + number(p.amount) + ' grain; receive ' + number(p.returned) + ' grain. Profit / loss: ' + number(p.profit) + ' grain. Balance would be ' + number(p.after) + ' grain. Preview only; nothing exchanged.';
     p.legs.forEach(function (leg, i) { row(body, [String(i + 1) + '. ' + G[leg.from] + ' → ' + G[leg.to], number(leg.before) + ' ' + G[leg.from].toLowerCase(), number(leg.rate) + ' ' + G[leg.to].toLowerCase() + ' per ' + G[leg.from].toLowerCase(), number(leg.after) + ' ' + G[leg.to].toLowerCase()]); });
   }
+  function fees(p, percent) {
+    el('fee-panel').hidden = !p; el('fee-error').hidden = true; el('fee').removeAttribute('aria-invalid');
+    var body = el('fee-table').tBodies[0]; body.replaceChildren();
+    el('fee-summary').textContent = '';
+    if (!p) return;
+    var f = M.feeComparison(p, percent);
+    el('fee-scroll').hidden = !f.ok;
+    if (!f.ok) { el('fee-error').textContent = f.error; el('fee-error').hidden = false; el('fee').setAttribute('aria-invalid', 'true'); return; }
+    row(body, ['No fee', number(p.multiplier) + '×', number(p.returned), number(p.profit)]);
+    row(body, [number(f.percent) + '% per conversion', number(f.multiplier) + '×', number(f.returned), number(f.profit)]);
+    el('fee-summary').textContent = f.conversions + ' conversions at ' + number(f.percent) + '% each: ' + number(p.amount) + ' grain returns ' + number(f.returned) + ' grain. ' +
+      (f.breakEven === null ? (p.classification === 'Neutral' ? 'This loop only breaks even without fees, so any fee makes it lose.' : 'This loop already loses before any fee.')
+        : 'This loop breaks even at a fee of about ' + f.breakEven.toFixed(4) + '% per conversion.');
+  }
   function history(s) {
     el('history-scroll').hidden = !s.history.length; el('download-history').disabled = !s.history.length;
     el('history-summary').textContent = s.history.length ? s.history.length + ' loop' + (s.history.length === 1 ? '' : 's') + ' executed. Quotes are unchanged. Cumulative profit / loss: ' + number(s.balance - 100) + ' grain.' : 'No loops executed. Quotes stay fixed after every trade.';
@@ -92,5 +106,5 @@
     el('comparison-panel').hidden = false;
   }
   window.ArbitrageView = { el: el, node: node, number: number, routeText: routeText, quotes: quotes,
-    diagram: diagram, matrix: matrix, comparison: comparison, summary: summary, preview: preview, history: history, reveal: reveal };
+    diagram: diagram, matrix: matrix, comparison: comparison, summary: summary, preview: preview, fees: fees, history: history, reveal: reveal };
 })();

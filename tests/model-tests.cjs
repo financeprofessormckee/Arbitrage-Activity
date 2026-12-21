@@ -126,6 +126,24 @@ for (const info of M.prompts) {
   equal(M.checkPrompt(info.id, state, evidence, '').message, 'Choose an answer before checking it.', 'Missing answer has actionable feedback');
 }
 // Export the actual executed ledger, with full numeric precision and stable columns.
+// Hypothetical fees: figures worked by hand in issue #3 for three loops that all return 120 grain.
+for (const [route, net, breakEven] of [[[3, 2], 102.885, 5.8964], [[3, 2, 1], 97.74075, 4.4557], [[3, 2, 1, 4], 92.853713, 3.5807]]) {
+  const state = M.start(), before = snapshot(state), p = M.preview(state, route, 100), previewBefore = snapshot(p);
+  const fee = M.feeComparison(p, 5);
+  ok(p.ok && Math.abs(p.returned - 120) < 1e-9, 'Fee example returns 120 before fees');
+  equal(fee.conversions, route.length + 1, 'Fee applies to every conversion');
+  ok(Math.abs(fee.returned - net) < 1e-6, 'Net grain after a 5% fee: ' + fee.returned);
+  ok(Math.abs(fee.breakEven - breakEven) < 5e-5, 'Break-even fee: ' + fee.breakEven);
+  close(M.feeComparison(p, fee.breakEven).returned, 100, 'Break-even fee returns the starting grain');
+  equal(M.feeComparison(p, 0).returned, p.returned, 'A zero fee changes nothing');
+  equal([snapshot(state), snapshot(p)], [before, previewBefore], 'Fee comparison leaves state and preview unchanged');
+  for (const bad of ['', ' ', 'x', -1, 100, Infinity, NaN]) equal(M.feeComparison(p, bad).ok, false, 'Rejects fee ' + bad);
+}
+{
+  const losing = M.feeComparison(M.preview(M.start(), [2, 3], 100), 5), neutral = M.feeComparison(M.preview(M.start('consistent'), [3, 2], 100), 5);
+  equal([losing.breakEven, neutral.breakEven], [null, null], 'Only profitable loops have a break-even fee');
+  equal([losing.classification, neutral.classification], ['Losing', 'Losing'], 'A fee cannot rescue a losing or neutral loop');
+}
 let exportState = M.start();
 exportState = M.execute(exportState, [3, 2], 40).state;
 exportState = M.execute(exportState, [2, 3], 20).state;

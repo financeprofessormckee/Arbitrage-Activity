@@ -23,7 +23,7 @@
   }
   function clearSuccess() { el('prompt-result').textContent = ''; el('prompt-result').className = ''; }
   function invalidate(message) {
-    currentPreview = null; el('execute').disabled = true; V.preview(null);
+    currentPreview = null; el('execute').disabled = true; V.preview(null); V.fees(null);
     el('compare-scenarios').disabled = true; el('comparison-panel').hidden = true;
     el('prompt-preview-summary').textContent = 'Preview the loaded loop to see the evidence for your answer.';
     el('reveal-panel').hidden = true; clearErrors(); clearSuccess();
@@ -88,7 +88,7 @@
     invalidate();
     var p = M.preview(state, route, el('amount').value);
     if (!p.ok) { showErrors(p.errors); return; }
-    currentPreview = p; V.preview(p); el('execute').disabled = false; el('compare-scenarios').disabled = false;
+    currentPreview = p; V.preview(p); V.fees(p, el('fee').value); el('execute').disabled = false; el('compare-scenarios').disabled = false;
     el('prompt-preview-summary').textContent = el('preview-summary').textContent;
     announce(p.classification + ' preview. ' + V.number(p.amount) + ' grain would return ' + V.number(p.returned) + ' grain, multiplier ' + V.number(p.multiplier) + '. No trade executed.');
   }
@@ -116,6 +116,7 @@
     clearErrors(); V.reveal(best, p);
     announce(best.profitable ? 'Best loop revealed: ' + V.routeText(best.route) + ', multiplier ' + V.number(best.multiplier) + '. Your route and holdings are unchanged.' : 'Searched all 64 routes. No profitable loop exists at these quotes.');
   });
+  el('fee').addEventListener('input', function () { if (currentPreview) V.fees(currentPreview, el('fee').value); });
   el('compare-scenarios').addEventListener('click', function () {
     if (!currentPreview) return;
     V.comparison(state, route, currentPreview.amount);
