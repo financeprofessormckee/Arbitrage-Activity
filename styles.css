@@ -76,11 +76,20 @@ thead th { background:#f5f2f3; }
 #quote-matrix { min-width:22rem; font-size:.73rem; }
 #quote-matrix th,#quote-matrix td { padding:.65rem .32rem; text-align:center; }
 #quote-matrix th:first-child { text-align:left; }
+#quote-matrix td { white-space:nowrap; } #quote-matrix .moved { font-size:.6rem; margin-left:.2rem; }
 #quote-matrix td.in-route { background:#f0dce5; color:#47001d; font-weight:750; outline:1px solid #af7d92; outline-offset:-1px; }
 .fee-control { max-width:15rem; }
 #comparison-table { min-width:30rem; } #explorer-table { min-width:50rem; }
 #explorer-table tr[aria-current="true"] > * { background:#f0dce5; color:#47001d; font-weight:750; }
 #route-filter { max-width:17rem; }
+.gap-panel { border-top:1px solid var(--line); margin-top:1.4rem; }
+#gap-table th,#gap-table td { padding-inline:.5rem; } #gap-table thead th { white-space:nowrap; } #gap-table th:last-child,#gap-table td:last-child { width:50%; }
+#gap-summary { font-weight:650; }
+.gap-scale { display:block; position:relative; height:12px; margin:.35rem 6px 0; }
+.gap-scale span { position:absolute; top:0; margin-left:-6px; }
+.gap-scale .gap-line { top:5px; margin-left:0; border-top:2px solid #9a6a7c; }
+.gap-cost,.gap-brings { display:inline-block; vertical-align:-1px; width:12px; height:12px; border:2px solid var(--wine); border-radius:50%; background:#fff; }
+.gap-brings { border-width:6px; } .gap-scale .gap-brings { box-shadow:0 0 0 2px #fff; }
 .market-card > button { font-size:.85rem; }
 .market-assumptions { border-top:1px solid var(--line); margin-top:1.2rem; font-size:.88rem; }
 .market-assumptions p { color:var(--muted); }
@@ -88,7 +97,7 @@ details { margin:1rem 0; }
 summary { cursor:pointer; min-height:44px; padding:.6rem 0; color:var(--wine); font-weight:650; }
 .reveal { border-left:3px solid var(--wine); background:#f8f3f5; padding:.1rem 1rem; margin:1.2rem 0; }
 .reveal li { margin-block:.5rem; }
-#prompt-buttons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#prompt-buttons { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); }
 #prompt-buttons button { text-align:left; font-size:.9rem; height:100%; }
 #prompt-buttons button[aria-pressed="true"] { border:2px solid var(--wine); background:#f7edf2; color:var(--wine); }
 #prompt-preview-summary { border-left:3px solid var(--wine); padding:.7rem 1rem; background:#f8f5f6; }

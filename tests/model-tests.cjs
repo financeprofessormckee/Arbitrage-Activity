@@ -118,6 +118,7 @@ for (const info of M.prompts) {
     const wrongAmount = M.preview(state, task.route, amount);
     ok(!M.checkPrompt(info.id, state, wrongAmount, task.answer).complete, 'Self-check rejects a different amount');
   }
+  if (M.scenario(task.scenario).moves) continue; // No trade is neutral once orders move quotes; tested below.
   const evidence = M.preview(state, task.route, 100);
   const afterNeutralTrade = M.execute(state, [1], 100).state;
   equal(afterNeutralTrade.balance, state.balance, 'Neutral trade retains the same balance');
@@ -144,6 +145,84 @@ for (const [route, net, breakEven] of [[[3, 2], 102.885, 5.8964], [[3, 2, 1], 97
   equal([losing.breakEven, neutral.breakEven], [null, null], 'Only profitable loops have a break-even fee');
   equal([losing.classification, neutral.classification], ['Losing', 'Losing'], 'A fee cannot rescue a losing or neutral loop');
 }
+// Responsive rates use price-model version 2 in the Living Paper: P(ij) = A(ij) + B(ij) x (all units of j taken for i so far).
+// This ledger prices every order from that equation alone, solving for the units received by bisection.
+{
+  const near = (a, b, message) => ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), message + ': ' + a + ' / ' + b);
+  const worth = [1, 2, 4, 5, 10], taken = {};
+  const A = (i, j) => i === 0 && j === 3 ? 0.24 : worth[i] / worth[j], B = (i, j) => -0.01 * A(i, j) * worth[j] / 100;
+  const price = (i, j, extra) => A(i, j) + B(i, j) * ((taken[i + '-' + j] || 0) + extra);
+  function trade(from, to, x) {
+    if (from > to) { const y = x / price(to, from, -x); taken[to + '-' + from] = (taken[to + '-' + from] || 0) - x; return y; }
+    let low = 0, high = x * price(from, to, 0);
+    for (let n = 0; n < 100; n++) { const y = (low + high) / 2; if (y < x * price(from, to, y)) low = y; else high = y; }
+    taken[from + '-' + to] = (taken[from + '-' + to] || 0) + low; return low;
+  }
+  let state = M.start('responsive'), seed = 15;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  equal(M.quotes('responsive'), M.quotes('opportunity'), 'Responsive rates open at the opportunity quotes');
+  for (let n = 1; n <= 150; n++) {
+    const route = routes[Math.floor(random() * 64)], amount = random() * state.balance, before = snapshot(state), old = snapshot(M.currentQuotes(state));
+    const result = M.execute(state, route, amount); ok(result.ok, 'Responsive loop executes');
+    let running = amount;
+    for (const leg of result.preview.legs) { near(leg.before, running, 'Leg starts with the previous amount'); running = trade(leg.from, leg.to, running); near(leg.after, running, 'Order clears at the equation price'); }
+    near(result.state.balance, state.balance - amount + running, 'Responsive balance');
+    equal([snapshot(state), snapshot(M.currentQuotes(state))], [before, old], 'Earlier state and its quotes unchanged');
+    state = result.state;
+    const q = M.currentQuotes(state);
+    for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { near(q[i][j], price(i, j, 0), 'Quote follows cumulative trades'); close(q[i][j] * q[j][i], 1, 'Moved quotes stay reciprocal'); }
+  }
+  equal(M.historyCSV(state).trim().split('\r\n').length, 151, 'Responsive ledger exports');
+}
+// Worked by hand: from the opening quotes, each conversion costs 1% per 100 grain's worth it carries, and a loop that buys tea with grain carries 1.2 times as much.
+for (const route of routes) for (const amount of [1, 40, 100]) {
+  const [n, d] = product('opportunity', route), conversions = route.length === 1 ? 1 : route.length + 1; // a round trip nets out on its one pair
+  const p = M.preview(M.start('responsive'), route, amount), expected = Number(n) / Number(d) / (1 + conversions * amount * (route[0] === 3 ? 1.2 : 1) / 10000);
+  close(p.multiplier, expected, 'Price impact on every loop'); close(p.currentMultiplier, Number(n) / Number(d), 'Current quotes ignore the order'); equal(p.legs.length, route.length + 1, 'Responsive leg count');
+}
+{
+  // Repeating one loop: five gains, each smaller, then a loss. The two prices of tea meet.
+  let state = M.start('responsive'), fixed = M.start(); const returns = [];
+  for (let n = 0; n < 6; n++) { const result = M.execute(state, [3, 2], 100); returns.push(result.preview.returned); state = result.state; fixed = M.execute(fixed, [3, 2], 100).state; }
+  equal(returns.map(x => x.toFixed(4)), ['115.8301', '111.8805', '108.1352', '104.5797', '101.2006', '97.9861'], 'Each repeat of the loop returns less');
+  equal(new Set(fixed.history.map(r => r.returned)).size, 1, 'The same loop never tires at fixed quotes');
+  const gap = M.priceGap(state, [3, 2]);
+  equal(gap.length, 7, 'Opening prices plus one row per loop'); close(gap[0].cost, 25 / 6, 'Tea costs 1/0.24 grain at the opening'); close(gap[0].brings, 5, 'Tea brings 5 grain at the opening');
+  for (let n = 1; n < 7; n++) { ok(gap[n].cost > gap[n - 1].cost && gap[n].brings < gap[n - 1].brings, 'Buying bids tea up; selling bids it down'); close(gap[n].multiplier * 100, returns[n - 1], 'An order gets the quotes it leaves behind'); }
+
+  // Trading the best loop each time brings all 64 into line, at quotes nobody chose.
+  state = M.start('responsive'); let widest = M.bestLoop(state).multiplier;
+  close(widest, 1.2, 'Opening gap');
+  while (M.bestLoop(state, 100).profitable) {
+    state = M.execute(state, M.bestLoop(state, 100).route, 100).state;
+    const next = M.bestLoop(state).multiplier; ok(next < widest, 'The widest gap narrows with every best loop'); widest = next;
+  }
+  equal([state.history.length, state.balance.toFixed(2)], [9, '173.97'], 'Nine loops exhaust the market');
+  ok(M.enumerate(state, 100).every(loop => loop.classification === 'Losing'), 'No loop gains from another 100-grain order');
+  ok(M.enumerate(state).every(loop => Math.abs(loop.multiplier - 1) < 0.01), 'All 64 loops agree within 1%');
+  ok(Math.abs(M.currentQuotes(state)[0][3] - 0.2) > 0.01, 'Trading does not restore the corrected quote');
+
+  // Order size matters, and nobody profits from trading with themselves.
+  const rich = { scenario: 'responsive', balance: 1000, history: [] };
+  equal([555, 556].map(x => M.preview(rich, [3, 2], x).classification), ['Profitable', 'Losing'], 'A big enough order closes the whole gap: 0.2 / 0.00036 = 555.6 grain');
+  let split = M.start('responsive'); for (let n = 0; n < 10; n++) split = M.execute(split, [3, 2], 10).state;
+  ok(split.balance > M.execute(M.start('responsive'), [3, 2], 100).state.balance, 'Ten small orders beat one large order');
+  for (const stop of [1, 2, 3, 4]) {
+    const result = M.execute(M.start('responsive'), [stop], 100), q = M.currentQuotes(result.state);
+    ok(result.preview.classification === 'Losing', 'A round trip on one pair loses'); close(q[0][stop], M.quotes('responsive')[0][stop], 'A round trip leaves the quote where it began');
+  }
+  const evidence = M.preview(M.start('responsive'), [3, 2], 100);
+  equal(M.checkPrompt('responsive', M.start('responsive'), evidence, 'stays').message, 'Not yet. Compare the rate product with the current quotes, then try your answer again.', 'Responsive self-check has its own hint');
+  equal(M.checkPrompt('responsive', M.start('responsive'), evidence, '').message, 'Choose an answer before checking it.', 'Responsive self-check asks for an answer');
+  const traded = M.execute(M.start('responsive'), [3, 2], 100).state;
+  ok(!M.checkPrompt('responsive', traded, evidence, 'shrinks').complete, 'A loop makes the earlier preview stale');
+  ok(M.checkPrompt('responsive', traded, M.preview(traded, [3, 2], 100), 'shrinks').complete, 'Students may trade before answering');
+}
+// Fixed scenarios ignore both past trades and order size.
+for (const scenario of ['consistent', 'opportunity', 'corrected']) for (const route of routes) {
+  const traded = M.execute(M.start(scenario), route, 100).state;
+  equal([M.currentQuotes(traded), M.enumerate(traded, 80), M.bestLoop(traded, 80)], [M.quotes(scenario), M.enumerate(scenario), M.bestLoop(scenario)], 'Fixed quotes never move');
+}
 let exportState = M.start();
 exportState = M.execute(exportState, [3, 2], 40).state;
 exportState = M.execute(exportState, [2, 3], 20).state;
@@ -158,4 +237,4 @@ equal(csvRows[2][8], String(exportState.balance), 'CSV final balance agrees with
 equal(snapshot(exportState), exportBefore, 'Export does not mutate state');
 equal(M.historyCSV(M.start()).trim().split('\r\n').length, 1, 'Empty ledger exports only header');
 checks++; assert.throws(() => M.historyCSV(null), RangeError);
-console.log(JSON.stringify({ checks, failures: 0, routes: 64, scenarios: 3 }, null, 2));
+console.log(JSON.stringify({ checks, failures: 0, routes: 64, scenarios: 4 }, null, 2));

@@ -7,7 +7,7 @@
 > It meets every Level A and AA criterion tested; screen readers were not tested.
 > Review notes for this revision are in [REVIEW.md](REVIEW.md).
 
-Discover profitable locked-quote loops and how consistent rates remove the opportunity. Starting with 100 grain, students choose a route through grain, cloth, copper, tea, and salt, preview each conversion, and execute the loop at locked quotes. A reveal searches all 64 routes for the best loop without changing the student's holdings. This revision is a trading lab with scenario comparison and a route explorer that stays open and highlights the current route.
+Discover profitable locked-quote loops and how consistent rates remove the opportunity. Starting with 100 grain, students choose a route through grain, cloth, copper, tea, and salt, preview each conversion, and execute the loop at locked quotes. A reveal searches all 64 routes for the best loop without changing the student's holdings. This revision is a trading lab with scenario comparison and a route explorer that stays open and highlights the current route. In the Responsive rates scenario, students' own trades move the quotes until the gap closes.
 
 ## Educator Guide: Classroom Integration
 
@@ -17,11 +17,17 @@ This activity is a browser adaptation of Proposal 15 in David Friedman's
 
 ### The Economic Model
 
-* **Quotes:** static reciprocal exchange rates with no fees or price impact. After a preview, an optional
+* **Quotes:** reciprocal exchange rates with no fees, and no price impact outside Responsive rates. After a preview, an optional
   comparison shows what a hypothetical fee per conversion would do to the loop, and the fee at
   which it breaks even. Executed trades never pay a fee.
-* **Scenarios:** inconsistent quotes (a profitable loop exists) versus corrected quotes (every loop is neutral).
-* **Self-checks:** four optional prompts on consistency, a 20% gain, the reverse loss, and corrected quotes.
+* **Scenarios:** inconsistent quotes (a profitable loop exists) versus corrected quotes (every loop is neutral), and
+  responsive quotes, which open inconsistent and move as the student trades.
+* **Responsive rates:** Friedman's price-model version 2. Every 100 grain's worth traded on a pair moves its quote by 1%
+  of its opening value, and an order gets the quote it leaves behind. Repeating the opening loop with 100 grain gains
+  five times and then loses. Trading the best loop each time leaves nothing to gain from another 100 grain after nine
+  loops, with holdings of about 174.
+* **Self-checks:** five optional prompts on consistency, a 20% gain, the reverse loss, corrected quotes, and a gain
+  that shrinks with each trade.
 
 The full model, its adaptations from Friedman's description, and acceptance cases are in
 [SPECIFICATION.md](SPECIFICATION.md). The recorded source brief is in [DESIGN.md](DESIGN.md).
