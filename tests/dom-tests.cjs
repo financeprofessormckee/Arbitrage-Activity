@@ -41,7 +41,7 @@ const {JSDOM, VirtualConsole} = require('jsdom');
     click('prompt-gain');input('amount','50');click('preview-prompt');
     d.querySelector('input[value="inconsistent"]').click();click('check-prompt');
     ok(text('prompt-result').includes('exactly 100'),'Wrong-amount self-check is rejected');
-    const answers={consistent:'reciprocal',gain:'inconsistent',reverse:'inverse',corrected:'correction'};
+    const answers={consistent:'reciprocal',gain:'inconsistent',reverse:'inverse',corrected:'correction',responsive:'shrinks'};
     for(const [id,answer] of Object.entries(answers)) {
       click('prompt-'+id);ok(el('prompt-'+id).getAttribute('aria-pressed')==='true','Selected exercise is exposed');
       click('preview-prompt');ok(text('prompt-preview-summary')===text('preview-summary'),'Local evidence agrees with trading preview');
@@ -92,6 +92,35 @@ const {JSDOM, VirtualConsole} = require('jsdom');
       ok(rows('explorer-table')===0 && !el('explorer-empty').hidden,'Neutral market has an explicit empty profitable set');
       ok(el('download-history').disabled,'Reset disables history export');
       const losses=d.querySelectorAll('#quote-matrix td.in-route');ok(losses.length===3,'Matrix route emphasis survives scenario change');
+      ok(el('gap-panel').hidden && !d.querySelector('#quote-matrix .moved'),'Fixed quotes show no price gap and no moved quotes');
+      input('scenario','responsive','change');
+      ok(!el('gap-panel').hidden && rows('gap-table')===1 && text('gap-note').includes('buys tea with grain, then sells it through copper'),'Responsive rates open with the two prices of the first stop');
+      ok([...d.querySelectorAll('[data-quotes]')].every(n=>n.hidden===(n.dataset.quotes==='fixed')),'Page copy switches to moving quotes');
+      click('preview');ok(text('result-return')==='115.830116' && text('preview-summary').includes('current quotes multiply to 1.2×'),'Preview includes the price impact of the order');
+      ok(el('fee-panel').hidden,'The fee what-if is not mixed with moving quotes');
+      click('compare-scenarios');ok(rows('comparison-table')===5 && el('comparison-table').textContent.includes('Responsive rates · current quotes'),'Comparison adds the market as it stands');
+      click('explore-routes');ok(text('explorer-summary').includes('15 profitable, 0 neutral, 49 losing'),'Explorer prices a 100-grain order');
+      click('execute');
+      const cell=el('quote-matrix').tBodies[0].rows[0].cells[4];
+      ok(cell.textContent==='0.2372▼' && cell.getAttribute('aria-label')==='One grain receives 0.237154 tea, down from 0.24 at the opening. In your route.','A moved quote is marked, and its label gives the opening quote');
+      ok(rows('gap-table')===2 && el('gap-table').tBodies[0].rows[1].textContent==='After loop 14.2166674.88417+15.83%','The loop adds its two prices and gap');
+      ok(text('status').includes('One tea now costs 4.216667 grain and brings 4.88417.') && text('history-summary').includes('moved the quotes'),'The move is announced and recorded');
+      input('amount','');click('reveal');ok(d.activeElement===el('amount') && el('reveal-panel').hidden,'Best-loop search needs a valid order size');
+      input('amount','100');let loops=1;
+      for(;loops<20;loops++) {
+        click('reveal');const best=text('reveal-summary');if(!best.startsWith('Best profitable loop')) break;
+        [...el('explorer-table').querySelectorAll('button')].find(b=>best.includes(': '+b.getAttribute('aria-label').slice('Use route '.length)+'.')).click();
+        click('preview');click('execute');
+      }
+      ok(loops===9 && text('reveal-summary').startsWith('No loop gains from an order this size'),'Nine loops exhaust the market');
+      ok(text('explorer-summary').includes('0 profitable') && text('gap-summary').includes('trading did') && text('status').includes('No loop gains from an order this size'),'Explorer, gap panel and status agree that the gap has closed');
+      for(let i=0;i<3;i++) {input('amount','1');click('preview');click('execute');}
+      const labels=[...el('gap-table').tBodies[0].rows].map(tr=>tr.cells[0].textContent);
+      ok(labels.length===10 && labels[0]==='Opening quotes' && labels[1]==='After loop 4' && labels[9]==='After loop 12','A long session keeps the opening and the latest nine loops');
+      click('restart');ok(rows('gap-table')===1 && !d.querySelector('#quote-matrix .moved'),'Restart brings back the opening quotes');
+      input('amount','0.0000001');click('preview');ok(!el('preview-table').textContent.includes('current:') && !text('preview-summary').includes('moves each quote'),'An order too small to move the quotes says nothing about price impact');
+      input('scenario','opportunity','change');
+      ok(el('gap-panel').hidden && [...d.querySelectorAll('[data-quotes]')].every(n=>n.hidden===(n.dataset.quotes==='moving')),'Leaving Responsive rates restores the fixed-quote page copy');
     }
     ok(errors.length===0,'No script or resource errors: '+errors.join('; '));
     console.log(JSON.stringify({checks,failures:0,variant:el('explore-routes')?'lab':'conservative'}));

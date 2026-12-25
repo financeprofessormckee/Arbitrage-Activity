@@ -40,7 +40,7 @@ const { chromium } = require('playwright');
     await page.locator('#amount').fill('50'); await page.locator('#preview-prompt').click();
     await page.locator('input[value="inconsistent"]').check(); await page.locator('#check-prompt').click();
     ok((await page.locator('#prompt-result').innerText()).includes('exactly 100'), 'Wrong-amount exercise cannot pass');
-    const answers = {consistent:'reciprocal', gain:'inconsistent', reverse:'inverse', corrected:'correction'};
+    const answers = {consistent:'reciprocal', gain:'inconsistent', reverse:'inverse', corrected:'correction', responsive:'shrinks'};
     for (const [id, answer] of Object.entries(answers)) {
       await page.locator('#prompt-'+id).click(); await page.locator('#preview-prompt').click();
       await page.locator('#check-prompt').click();
@@ -87,6 +87,25 @@ const { chromium } = require('playwright');
         fs.mkdirSync(process.env.ARTIFACT_DIR,{recursive:true});
         await page.screenshot({path:path.join(process.env.ARTIFACT_DIR,'activity-'+width+'.png'),fullPage:true});
       }
+    }
+    // Responsive rates, from the keyboard: repeat the opening loop until it stops paying.
+    await page.setViewportSize({width:1280,height:900});
+    await page.locator('#scenario').selectOption('responsive');
+    await page.locator('#preview').focus();
+    let gains = 0;
+    for (; gains < 10; gains++) {
+      await page.keyboard.press('Enter');
+      if ((await page.locator('#preview-summary').innerText()).startsWith('Losing')) break;
+      await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+      ok(await page.locator('#preview').evaluate(n=>n === document.activeElement), 'Focus returns to Preview after each loop');
+    }
+    ok(gains === 5, 'The opening loop gains five times, then loses');
+    const gaps = await page.locator('#gap-table tbody tr').evaluateAll(trs=>trs.map(tr=>tr.querySelector('.gap-brings').getBoundingClientRect().x - tr.querySelector('.gap-cost').getBoundingClientRect().x));
+    ok(gaps.length === 6 && gaps.every((gap, i)=>gap > 0 && (!i || gap < gaps[i-1])), 'The two price marks move closer with every loop');
+    for (const width of [1280, 640, 375, 320]) {
+      await page.setViewportSize({width,height:900});
+      ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth), 'Responsive rates cause no document overflow at '+width+'px');
+      if (process.env.ARTIFACT_DIR) await page.screenshot({path:path.join(process.env.ARTIFACT_DIR,'responsive-'+width+'.png'),fullPage:true});
     }
     ok(errors.length === 0, 'No uncaught browser errors: '+errors.join('; '));
     console.log(JSON.stringify({checks,failures:0,target}));

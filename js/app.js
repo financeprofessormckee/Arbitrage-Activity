@@ -34,9 +34,9 @@
       Array.from(select.options).forEach(function (option) { option.disabled = route.indexOf(Number(option.value)) !== -1 && Number(option.value) !== route[i]; });
     });
     el('add-stop').disabled = route.length === 4; el('remove-stop').disabled = route.length === 1;
-    V.diagram(route, state.scenario); V.matrix(state, route); markExplorerRoute();
+    V.diagram(route, state); V.matrix(state, route); V.gap(state, route); markExplorerRoute();
   }
-  // The explorer depends only on the scenario, so it stays open across route and amount edits;
+  // The explorer depends only on the current quotes, so it stays open across route and amount edits;
   // the row matching the current route is marked.
   function markExplorerRoute() {
     var key = route.join(',');
@@ -64,6 +64,8 @@
   function clearPrompt() { activePrompt = null; el('prompt-panel').hidden = true; clearSuccess(); markPrompt(); }
   function restart(id, keepPrompt) {
     state = M.start(id); route = [3, 2]; el('scenario').value = id; el('amount').value = '100';
+    var moves = !!M.scenario(id).moves; // Page copy that depends on this is written both ways in index.html.
+    document.querySelectorAll('[data-quotes]').forEach(function (n) { n.hidden = (n.dataset.quotes === 'moving') !== moves; });
     invalidate(); el('explorer-panel').hidden = true; if (!keepPrompt) clearPrompt(); buildRoute(); V.quotes(state); V.summary(state); V.history(state);
   }
   el('scenario').addEventListener('change', function () {
@@ -88,7 +90,8 @@
     invalidate();
     var p = M.preview(state, route, el('amount').value);
     if (!p.ok) { showErrors(p.errors); return; }
-    currentPreview = p; V.preview(p); V.fees(p, el('fee').value); el('execute').disabled = false; el('compare-scenarios').disabled = false;
+    // The fee what-if assumes fixed quotes, so it is not offered where the order itself moves them.
+    currentPreview = p; V.preview(p); V.fees(M.scenario(state.scenario).moves ? null : p, el('fee').value); el('execute').disabled = false; el('compare-scenarios').disabled = false;
     el('prompt-preview-summary').textContent = el('preview-summary').textContent;
     announce(p.classification + ' preview. ' + V.number(p.amount) + ' grain would return ' + V.number(p.returned) + ' grain, multiplier ' + V.number(p.multiplier) + '. No trade executed.');
   }
@@ -106,15 +109,23 @@
     if (!result.ok) { invalidate(); showErrors(result.errors); return; }
     state = result.state; el('amount').value = String(Math.min(result.preview.amount, state.balance));
     invalidate(); V.summary(state); V.history(state);
-    announce('Executed ' + V.routeText(route) + '. Returned ' + V.number(result.preview.returned) + ' grain; holdings now ' + V.number(state.balance) + ' grain. Quotes unchanged. Preview again for another trade.');
+    var moved = 'Quotes unchanged.';
+    if (M.scenario(state.scenario).moves) {
+      V.quotes(state); refreshOptions(); if (!el('explorer-panel').hidden) renderExplorer();
+      var gap = M.priceGap(state, route).pop();
+      moved = 'One ' + M.goods[route[0]].toLowerCase() + ' now costs ' + V.number(gap.cost) + ' grain and brings ' + V.number(gap.brings) + '.' + (M.bestLoop(state, 100).profitable ? '' : ' No loop would now gain from a 100-grain order.');
+    }
+    announce('Executed ' + V.routeText(route) + '. Returned ' + V.number(result.preview.returned) + ' grain; holdings now ' + V.number(state.balance) + ' grain. ' + moved + ' Preview again for another trade.');
     // Execute becomes disabled; move focus to the next usable action rather than leaving it on a disabled control.
     el('preview').focus();
   });
   el('reveal').addEventListener('click', function () {
-    var best = M.bestLoop(state.scenario), p = M.preview(state, best.route, el('amount').value);
+    var amount = el('amount').value, error = M.amountError(amount, state.balance);
+    if (error) { showErrors({ amount: error }); return; }
+    var best = M.bestLoop(state, Number(amount)), p = M.preview(state, best.route, amount);
     if (!p.ok) { showErrors(p.errors); return; }
     clearErrors(); V.reveal(best, p);
-    announce(best.profitable ? 'Best loop revealed: ' + V.routeText(best.route) + ', multiplier ' + V.number(best.multiplier) + '. Your route and holdings are unchanged.' : 'Searched all 64 routes. No profitable loop exists at these quotes.');
+    announce(best.profitable ? 'Best loop revealed: ' + V.routeText(best.route) + ', multiplier ' + V.number(best.multiplier) + '. Your route and holdings are unchanged.' : 'Searched all 64 routes. ' + (p.classification === 'Losing' ? 'No loop gains from an order this size.' : 'No profitable loop exists at these quotes.'));
   });
   el('fee').addEventListener('input', function () { if (currentPreview) V.fees(currentPreview, el('fee').value); });
   el('compare-scenarios').addEventListener('click', function () {
@@ -125,7 +136,7 @@
   function renderExplorer() {
     var filter = el('route-filter').value, counts = {Profitable:0, Neutral:0, Losing:0};
     var ranking = {Profitable:0, Neutral:1, Losing:2};
-    var loops = M.enumerate(state.scenario).sort(function (a, b) {
+    var loops = M.enumerate(state, 100).sort(function (a, b) {
       var difference = ranking[a.classification] - ranking[b.classification] || a.route.length - b.route.length;
       if (difference) return difference;
       for (var i = 0; i < a.route.length; i++) if (a.route[i] !== b.route[i]) return a.route[i] - b.route[i];
